@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Акции: панель</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm trading-desk app, finding first, numbers right-aligned, no decoration.
+   IDEA: a broker's watch-list app — one green signal band says what is buyable today.
+   PICTURE: the "сейчас в зоне" band with each candidate's price-vs-zone meter.
+   COLOUR and TYPE: white / ink, signal green #00a862 as the full band, mist #eafaf2; night #07130d. Manrope + Inter.
+   LAYOUT: sticky top bar, one column up to 1040px, bottom tab bar on phones, side tabs above 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e7f2ec);--mute:light-dark(#5b6170,#9fb3a8);--line:light-dark(#e6e8ec,#1d3127);--card:light-dark(#f6f8f7,#0d1f16);--mist:light-dark(#eafaf2,#0f2a1d);--g:#00a862;--gi:light-dark(#007a47,#3ed58f);--amb:light-dark(#a35f00,#f0b45a);--blu:light-dark(#2457b8,#7fa8ff);--red:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Manrope,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:20px;font-weight:800}h2{font-size:clamp(24px,5vw,32px);font-weight:800;margin:28px 0 12px}h3{font-size:18px;font-weight:700;margin:20px 0 8px}
+a{color:var(--gi)}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top h1{flex:1;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:3px 10px;border-radius:99px;background:var(--card);color:var(--mute);white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--mute)}.pill.live i{background:var(--g)}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{min-height:40px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.btn:focus-visible,.chip:focus-visible,.row:focus-visible,nav a:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+main{max-width:1040px;margin:0 auto;padding:0 max(4vw,16px)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60px;text-decoration:none;color:var(--mute);font-size:13px;font-weight:600}
+nav a svg{width:22px;height:22px;margin-bottom:2px}nav a[aria-current=page]{color:var(--gi)}
+@media(min-width:900px){body{padding-bottom:0;padding-left:120px}nav{top:0;right:auto;width:120px;grid-template-columns:1fr;grid-auto-rows:80px;border-top:0;border-right:1px solid var(--line);align-content:start;padding-top:70px}}
+.band{background:var(--g);color:#fff;margin:16px calc(-1*max(4vw,16px)) 0;padding:22px max(4vw,16px) 18px}
+@media(min-width:1040px){.band{border-radius:16px;margin:16px 0 0}}
+.band .big{font:800 clamp(40px,9vw,64px)/1 Manrope,sans-serif}
+.band p{margin:6px 0 14px;opacity:.92}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.25)}
+.meter b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.28)}
+.trk span{position:absolute;top:-3px;width:4px;height:16px;border-radius:2px;background:#fff}
+.trk em{position:absolute;top:0;bottom:0;left:0;border-radius:5px;background:rgba(255,255,255,.55)}
+.meter small{white-space:nowrap;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);border-radius:14px;padding:16px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.kv:last-child{border:0}
+.kv span{color:var(--mute)}.kv a{white-space:nowrap}.kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.alloc{display:grid;grid-template-columns:7em 1fr 3em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.list .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 4px;border-bottom:1px solid var(--line);width:100%;text-align:left;background:none;border-left:0;border-right:0;border-top:0;min-height:44px}
+.row .nm{font-weight:600}.row .sub{grid-column:1/-1;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sc{font:700 20px/1 Manrope,sans-serif;text-align:right;font-variant-numeric:tabular-nums}.sc small{display:block;font:500 12px Inter,sans-serif;color:var(--mute);margin-top:3px}
+.st{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;margin-left:6px;vertical-align:2px;background:var(--line);color:var(--mute);white-space:nowrap}
+.st.k{background:var(--mist);color:var(--gi)}.st.p{background:light-dark(#e3ecff,#13234a);color:var(--blu)}.st.w{background:light-dark(#fff1dc,#3a2a10);color:var(--amb)}.st.o{background:var(--g);color:#fff}
+.sig{font-size:13px;font-weight:600}.sig.now{color:var(--gi)}.sig.ev{color:var(--amb)}.sig.pr{color:var(--blu)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px;align-items:center}
+input[type=search],select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=search]{flex:1 1 200px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.chip{flex:none;min-height:36px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-size:14px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pm{display:grid;grid-template-columns:5.5em 1fr 2em;gap:6px 10px;align-items:center;font-size:14px}
+.pm .bar{height:10px}.pm b{text-align:right;font-variant-numeric:tabular-nums}
+.pm .bar.c i{background:var(--blu)}
+.mini{display:inline-flex;gap:2px;vertical-align:middle}.mini i{width:6px;border-radius:2px;background:var(--g);opacity:.85}.mini i.c{background:var(--blu)}
+dialog{border:0;padding:0;width:min(640px,100%);max-height:92vh;border-radius:18px 18px 0 0;margin:auto auto 0;background:var(--bg);color:var(--ink)}
+@media(min-width:700px){dialog{border-radius:18px;margin:auto}}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dh{position:sticky;top:0;background:var(--bg);padding:16px 18px 10px;display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid var(--line)}
+.dh h2{margin:0;flex:1;font-size:24px}.db{padding:4px 18px 24px}
+.note{color:var(--mute);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.date{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.date b{font-variant-numeric:tabular-nums}.date.d2{grid-template-columns:minmax(0,6em) minmax(0,1fr)}
+.ok{color:var(--gi)}.bad{color:var(--red)}
+.warn{background:light-dark(#fff1dc,#3a2a10);color:var(--amb);border-radius:10px;padding:10px 12px;font-size:14px;margin:12px 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+ol.rk{margin:0;padding-left:1.6em}ol.rk li{padding:3px 0}ol.rk li.x{color:var(--mute)}
+.up{color:var(--gi);font-weight:600}.dn{color:var(--red);font-weight:600}
+.tw{overflow:auto;max-height:calc(100vh - 230px);border:1px solid var(--line);border-radius:12px}
+.tw table{font-size:14px;width:max-content;min-width:100%}.tw th{position:sticky;top:0;background:var(--card);z-index:2;cursor:pointer;white-space:nowrap;user-select:none}
+.tw th[aria-sort]{color:var(--ink)}.tw td{white-space:nowrap}.tw td.r{text-align:right;font-variant-numeric:tabular-nums}
+.tw td:first-child,.tw th:first-child{position:sticky;left:0;background:var(--bg);z-index:1;max-width:11em;overflow:hidden;text-overflow:ellipsis}.tw th:first-child{z-index:3;background:var(--card)}
+.tw tr{cursor:pointer}.tw tbody tr:hover td{background:var(--mist)}
+.lg{display:inline-block;max-width:22em;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{min-height:42px;padding:4px 12px;border:0;background:var(--bg)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mv{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;min-height:44px}
+.empty{padding:20px;text-align:center;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.trk span{transition:left .6s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#00a862">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Акции">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="robots" content="noindex,nofollow">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>#lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}
+#lock[hidden]{display:none}#lock form{width:min(360px,100%);display:grid;gap:12px}#lock input{font:inherit;min-height:48px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#lock button{min-height:48px;border-radius:12px;border:0;background:var(--g,#00a862);color:#fff;font-weight:700}#lock p{margin:0;color:var(--mute);font-size:14px}#lock .bad{color:#c62828}
+#logout{background:none;border:0;color:var(--mute);text-decoration:underline;padding:8px 0}</style>
+</head>
+<body>
+<header class="top">
+  <h1>Акции: панель</h1>
+  <span class="pill" id="src" title="Откуда данные"><i></i><span>снимок</span></span>
+  <button class="btn" id="refresh" type="button" aria-label="Обновить данные" title="Обновить данные"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+  <button class="btn" id="install" type="button" hidden>Установить</button>
+</header>
+<nav aria-label="Разделы">
+  <a href="#home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Главная</a>
+  <a href="#stocks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Акции</a>
+  <a href="#journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/></svg>Журнал</a>
+  <a href="#agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Агент</a>
+</nav>
+<main id="view"><p class="empty">Загрузка…</p></main>
+<dialog id="dlg" aria-labelledby="dt"><div class="dh"><h2 id="dt"></h2><button class="btn" type="button" id="dx">Закрыть</button></div><div class="db" id="dbody"></div></dialog>
+<script type="application/json" id="snap"></script>
+<script type="text/plain" id="app">
+{
+const SHEET={};
+const ACTIVE=["в портфеле","кандидат","ждём цену","наблюдение","пауза","резерв"];
+const STC={"в портфеле":"o","кандидат":"k","ждём цену":"p","наблюдение":"w"};
+const CRIT=["Прибыль","Ров","Рост","Цена","Риск"];
+const MON={янв:0,фев:1,мар:2,апр:3,мая:4,май:4,июн:5,июл:6,авг:7,сен:8,окт:9,ноя:10,дек:11};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const num=(n,d=0)=>n==null||isNaN(n)?"—":Number(n).toLocaleString("ru-RU",{maximumFractionDigits:d,minimumFractionDigits:d});
+const safeUrl=u=>/^https:\/\//.test(u||"")?u:"#";
+let D=JSON.parse(document.getElementById("snap").textContent);
+let sheetRows=D.sheetSnapshot.rows, sheetRev=D.sheetSnapshot.revision, live={sheet:false,files:false,err:""};
+let stocks=[], filt={q:"",st:"all",sort:"score",dir:-1,mode:"table"};
+const COLS=[
+ ["name","Компания",s=>s.name,"t"],
+ ["score","Балл",s=>s.score,"n0"],
+ ["d1","День",s=>s.q?.d1,"pc"],
+ ["w1","Неделя",s=>s.q?.w1,"pc"],
+ ["m1","Месяц",s=>s.q?.m1,"pc"],
+ ["price","Цена",s=>s.q?.price,"px"],
+ ["pe","P/E",s=>s.q?.pe??num2(s.pe),"n1"],
+ ["peg","PEG",s=>s.q?.peg,"n2"],
+ ["fcf","FCF %",s=>s.q?.fcf!=null?s.q.fcf:(num2(s.fcf)!=null?num2(s.fcf)/100:null),"pf"],
+ ["noPrice","Без Цены",s=>s.noPrice,"n0"],
+ ["status","Статус",s=>s.status,"st"],
+ ["m3","3 мес",s=>s.q?.m3,"pc"],
+ ["ytd","С начала года",s=>s.q?.ytd,"pc"],
+ ["fh","От максимума",s=>s.q?.from_high,"pc"],
+ ["fpe","Fwd P/E",s=>s.q?.fpe,"n1"],
+ ["gr","Рост EPS",s=>s.q?.growth,"pf"],
+ ["dz","До зоны",s=>dist(s.agent),"dz"],
+ ["zone","Тип зоны",s=>s.zone,"t"],
+ ["pmg","P·M·G·C·R",s=>s.pm?s.pm.join("·"):"","t"],
+ ["signal","Сигнал",s=>s.signal,"long"],
+ ["event","Событие",s=>s.event,"long"],
+ ["mcap","Капит., млрд",s=>s.q?.mcap_bn,"n0"],
+ ["ticker","Тикер",s=>s.ticker,"t"],
+ ["country","Страна",s=>s.country,"t"],
+ ["sector","Сектор",s=>s.sector,"t"],
+ ["checked","Проверено",s=>s.checked,"t"],
+ ["conflict","Конфликт интересов",s=>s.conflict,"long"],
+ ["verdict","Вердикт",s=>s.verdict,"long"]];
+function num2(v){const n=parseFloat(v);return isNaN(n)?null:n}
+function fmtCell(t,v,s){if(v==null||v==="")return'<span class="note">—</span>';
+  if(t==="pc"||t==="pf"){const x=v*100;return t==="pc"?`<span class="${x>0?"up":x<0?"dn":""}">${x>0?"+":""}${num(x,1)}%</span>`:`${num(x,1)}%`}
+  if(t==="dz")return `<span class="${v<=0?"up":""}">${v<=0?"в зоне":"+"+num(v)+"%"}</span>`;
+  if(t==="px")return `${num(v,2)} <span class="note">${esc(s.q?.currency||"")}</span>`;
+  if(t==="n0")return num(v);if(t==="n1")return num(v,1);if(t==="n2")return num(v,2);
+  if(t==="st")return stPill(v);if(t==="long")return `<span class="lg">${esc(v)}</span>`;return esc(v)}
+
+const cell=v=>v&&typeof v==="object"?(v.date??v.shown??v.number??v.value??""):v;
+function build(){
+  const sig={};for(const s of D.signals.items){sig[s.ticker.split(".")[0].toUpperCase()]=s}
+  const qt={};for(const [k,q] of Object.entries(D.quotes||{})){qt[k.split(".")[0].toUpperCase()]=q}
+  stocks=Object.entries(sheetRows).filter(([k])=>k!=="1").map(([k,r])=>{
+    const c=r.map(cell);const pm=(String(c[6]||"").match(/\d+/g)||[]).map(Number);
+    const has=pm.length===5;const t=String(c[7]||"").toUpperCase();
+    return {row:+k,name:c[0],score:+c[1]||null,status:c[2]||"",signal:c[3]||"",event:c[4]||"",zone:c[5]||"",pm:has?pm:null,
+      noPrice:has?Math.round((pm[0]+pm[1]+pm[2]+pm[4])*1.25):null,ticker:c[7]||"",country:c[8]||"",sector:c[9]||"",pe:c[10],fcf:c[11],
+      checked:c[12]||"",conflict:c[13]||"",verdict:c[14]||"",file:c[15]||"",agent:sig[t]||null,q:qt[t]||null,raw:c}
+  }).filter(s=>s.name);
+}
+const kind=s=>{const x=s.toLowerCase();return x.startsWith("сейчас")?"now":x.includes("ждать события")?"ev":x.includes("ждать цену")?"pr":""};
+const KN={now:"сейчас",ev:"ждать события",pr:"ждать цену"};
+const rest=(t,kd)=>t.toLowerCase().startsWith(KN[kd])?t.slice(KN[kd].length).replace(/^[\s:;,.—-]+/,""):t;
+function dist(a){if(!a||!a.zone||!a.price)return null;return (a.price/a.zone-1)*100}
+function stPill(s){return `<span class="st ${STC[s]||""}">${esc(s)}</span>`}
+function mini(pm){return pm?`<span class="mini" aria-hidden="true">${pm.map((v,i)=>`<i class="${i===3?"c":""}" style="height:${4+v*0.7}px"></i>`).join("")}</span>`:""}
+function blocks(sec){return (D.policy[Object.keys(D.policy).find(k=>k.startsWith(sec))]||[])}
+function tableHTML(rows,cls="stack"){if(!rows||!rows.length)return"";const[h,...b]=rows;
+  return `<div class="scroll"><table class="${cls}"><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${b.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+function renderBlocks(bs){return bs.map(b=>b.t==="table"?tableHTML(b.rows):b.t==="list"?`<ul>${b.items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>`:`<p>${esc(b.text)}</p>`).join("")}
+function findTable(sec,firstHead){return blocks(sec).find(b=>b.t==="table"&&b.rows[0]&&b.rows[0][0].startsWith(firstHead))}
+function parseDate(s){const m=s.toLowerCase().match(/(?:(\d{1,2})\s+)?(янв|фев|мар|апр|мая|май|июн|июл|авг|сен|окт|ноя|дек)[а-я]*\.?\s+(\d{4})/);if(!m)return null;
+  let d=m[1]?+m[1]:/начал/.test(s)?1:/серед/.test(s)?15:28;return {date:new Date(+m[3],MON[m[2]],d),exact:!!m[1]}}
+function today(){const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())}
+
+function home(){
+  const now=stocks.filter(s=>s.status==="кандидат"&&kind(s.signal)==="now");
+  const cand=stocks.filter(s=>s.status==="кандидат").sort((a,b)=>b.score-a.score);
+  const meters=cand.map(s=>{const d=dist(s.agent);if(d==null)return`<div class="meter"><b>${esc(s.name)} ${num(s.score)}</b><span style="font-size:13px;opacity:.8">нет зоны у агента</span><small></small></div>`;
+    const pos=Math.max(0,Math.min(100,50+d));
+    return `<div class="meter"><b>${esc(s.name)} <span style="opacity:.75">${num(s.score)}</span></b><div class="trk" title="Цена относительно зоны"><em style="width:50%"></em><span style="left:calc(${pos}% - 2px)"></span></div><small>${d<=0?"в зоне":"+"+num(d)+"%"}</small></div>`}).join("");
+  const port=findTable("6.","Куплено"), ifthen=findTable("6.","Если");
+  const p=port?port.rows.slice(1):[];
+  const cash=(blocks("6.").find(b=>b.t==="p"&&/Свободные деньги/.test(b.text))||{}).text||"";
+  const alloc=findTable("1.","Корзина");
+  const dates=(findTable("8.","Дата")||{rows:[]}).rows.slice(1).map(r=>({r,p:parseDate(r[0])})).filter(x=>{if(!x.p)return true;const t=today();
+    if(x.p.exact)return x.p.date>=t;return new Date(x.p.date.getFullYear(),x.p.date.getMonth()+1,0)>=t}).slice(0,7);
+  return `
+  <section class="band" aria-label="Что можно покупать сейчас">
+    <div class="big">${now.length} из ${cand.length}</div>
+    <p>кандидатов с сигналом «сейчас» по таблице оценок. Полоса: цена агента относительно зоны покупки (белая черта левее середины — в зоне). Цены агента на ${esc(fmtD(D.signals.date))}</p>
+    ${meters||'<p>Кандидатов нет.</p>'}
+  </section>
+  ${movers()}
+  <h2>Портфель</h2>
+  <div class="grid">
+   ${p.map(r=>`<div class="card"><h3 style="margin-top:0">${esc(r[1])}</h3>
+     <div class="kv"><span>Тикер</span><b>${esc(r[2])}</b></div><div class="kv"><span>Куплено</span><b>${esc(r[0])}</b></div>
+     <div class="kv"><span>Штук</span><b>${esc(r[3])}</b></div><div class="kv"><span>Средняя цена</span><b>${esc(r[4])}</b></div>
+     <div class="kv"><span>Стоимость</span><b>${esc(r[5])}</b></div><div class="kv"><span>Статус</span><b>${esc(r[6])}</b></div></div>`).join("")}
+   <div class="card"><h3 style="margin-top:0">Правило выхода Google</h3>${ifthen?ifthen.rows.slice(1).map(r=>`<div class="kv"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join(""):""}</div>
+   <div class="card"><h3 style="margin-top:0">Портфель €100 000: цель</h3>
+     ${alloc?alloc.rows.slice(1).map(r=>{const v=parseFloat(r[1])||0;return`<div class="alloc"><span>${esc(r[0].replace(/ \(.*/,"").replace("Акции: ","Акции "))}</span><div class="bar"><i style="width:${v}%"></i></div><b>${esc(r[1].split(",")[0])}</b></div>`}).join(""):""}
+     <p class="note">${esc(cash)}</p></div>
+  </div>
+  <h2>Ближайшие даты</h2>
+  <div>${dates.map(x=>`<div class="date"><b>${esc(x.r[0])}</b><span>${esc(x.r[1])}<br><span class="note">${esc(x.r[2]||"")}</span></span></div>`).join("")||'<p class="empty">Дат нет.</p>'}</div>`;
+}
+function movers(){const a=stocks.filter(s=>ACTIVE.includes(s.status)&&s.q&&s.q.d1!=null);if(!a.length)return"";
+  const by=k=>[...a].sort((x,y)=>Math.abs(y.q[k]??0)-Math.abs(x.q[k]??0)).slice(0,6);
+  const blk=(t,k)=>`<div class="card"><h3 style="margin-top:0">${t}</h3>${by(k).map(s=>`<button class="mv" type="button" data-row="${s.row}"><span><b>${esc(s.name)}</b> ${stPill(s.status)}</span><span>${fmtCell("pc",s.q[k],s)}</span><span class="note">${num(s.score)}</span></button>`).join("")}</div>`;
+  return `<h2>Движение: акции в работе</h2><div class="grid">${blk("За день","d1")}${blk("За неделю","w1")}${blk("За месяц","m1")}</div>`}
+function fmtD(s){if(!s)return"—";const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString("ru-RU",{day:"numeric",month:"short"})}
+
+function stocksView(){
+  const cnt={};for(const s of stocks)cnt[s.status]=(cnt[s.status]||0)+1;
+  const sts=["active","all",...ACTIVE.filter(s=>cnt[s]),...Object.keys(cnt).filter(s=>!ACTIVE.includes(s)).sort()];
+  const lab=s=>s==="active"?`в работе ${stocks.filter(x=>ACTIVE.includes(x.status)).length}`:s==="all"?`все ${stocks.length}`:`${s} ${cnt[s]}`;
+  return `<h2>Акции</h2>
+  <div class="tools"><input type="search" id="q" placeholder="Поиск: имя, тикер, сектор" value="${esc(filt.q)}" aria-label="Поиск">
+  <select id="sort" aria-label="Сортировка"><option value="score">по баллу 5×20</option><option value="noPrice">по баллу без Цены</option><option value="name">по имени</option><option value="dist">ближе к зоне</option><option value="d1">за день</option><option value="w1">за неделю</option><option value="m1">за месяц</option></select>
+  <span class="seg" role="group" aria-label="Вид"><button type="button" data-mode="table" aria-pressed="${filt.mode==="table"}">Таблица</button><button type="button" data-mode="cards" aria-pressed="${filt.mode==="cards"}">Карточки</button></span></div>
+  <div class="chips" role="group" aria-label="Статус">${sts.map(s=>`<button class="chip" type="button" data-st="${esc(s)}" aria-pressed="${filt.st===s}">${esc(lab(s))}</button>`).join("")}</div>
+  <p class="note" id="cnt"></p><div id="lst"></div>
+  <p class="note">Цены и изменения — из утреннего прогона агента${D.quotesDate?` (${esc(fmtD(D.quotesDate))})`:""}; изменения в валюте бумаги. PEG = текущий P/E ÷ рост прибыли на следующий год по консенсусу EODHD (в %); у stockanalysis и брокеров PEG обычно на 5 лет, поэтому цифры могут сильно отличаться. «От максимума» — от максимума примерно за 10 месяцев. Нажми на заголовок колонки, чтобы отсортировать.</p>`;
+}
+function fillList(){
+  const q=filt.q.trim().toLowerCase();
+  let a=stocks.filter(s=>filt.st==="all"||(filt.st==="active"?ACTIVE.includes(s.status):s.status===filt.st));
+  if(q)a=a.filter(s=>[s.name,s.ticker,s.sector,s.country].join(" ").toLowerCase().includes(q));
+  const k=filt.sort,col=COLS.find(c=>c[0]===k);
+  if(col){const g=col[2],dir=filt.dir;a.sort((x,y)=>{const u=g(x),v=g(y);if(u==null||u==="")return 1;if(v==null||v==="")return -1;return typeof u==="number"&&typeof v==="number"?(u-v)*dir:String(u).localeCompare(String(v),"ru")*dir})}
+  else if(k==="dist")a.sort((x,y)=>(dist(x.agent)??999)-(dist(y.agent)??999));
+  const el=document.getElementById("lst");if(!el)return;
+  const ce=document.getElementById("cnt");if(ce)ce.textContent=`${a.length} акций`;
+  if(filt.mode==="table"){el.className="";el.innerHTML=`<div class="tw"><table><thead><tr>${COLS.map(c=>`<th data-sort="${c[0]}" ${c[0]===k?`aria-sort="${filt.dir<0?"descending":"ascending"}"`:""}>${esc(c[1])}${c[0]===k?(filt.dir<0?" ↓":" ↑"):""}</th>`).join("")}</tr></thead><tbody>${a.map(s=>`<tr data-row="${s.row}">${COLS.map(c=>`<td class="${/^(n|p|dz)/.test(c[3])?"r":""}">${fmtCell(c[3],c[2](s),s)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;return}
+  el.className="list";el.innerHTML=a.map(s=>{const kd=kind(s.signal);return `<button class="row" type="button" data-row="${s.row}">
+    <span class="nm">${esc(s.name)} <span class="note">${esc(s.ticker)}</span>${stPill(s.status)}</span>
+    <span class="sc">${num(s.score)}<small>${s.q&&s.q.d1!=null?fmtCell("pc",s.q.d1,s)+" день":s.noPrice!=null?"без Цены "+s.noPrice:""}</small></span>
+    <span class="sub">${mini(s.pm)} ${kd?`<span class="sig ${kd}">${KN[kd]}</span> · ${esc(rest(s.signal,kd))}`:esc(s.signal||s.verdict)}</span></button>`}).join("")||'<p class="empty">Ничего не найдено.</p>';
+}
+function detail(row){
+  const s=stocks.find(x=>x.row===row);if(!s)return;
+  document.getElementById("dt").textContent=s.name;
+  const d=dist(s.agent),kd=kind(s.signal);
+  document.getElementById("dbody").innerHTML=`
+   <p>${stPill(s.status)} <span class="note">${esc(s.ticker)} · ${esc(s.country)} · ${esc(s.sector)}</span></p>
+   <div class="two"><div class="card"><div class="kv"><span>Балл 5×20</span><b style="font-size:22px">${num(s.score)}</b></div>
+     <div class="kv"><span>Без Цены (бумажный)</span><b>${s.noPrice??"—"}</b></div>
+     <div class="kv"><span>Тип зоны</span><b>${esc(s.zone||"—")}</b></div><div class="kv"><span>Проверено</span><b>${esc(s.checked)}</b></div></div>
+   <div class="card">${s.pm?`<div class="pm">${s.pm.map((v,i)=>`<span>${CRIT[i]}</span><div class="bar ${i===3?"c":""}"><i style="width:${v*5}%"></i></div><b>${v}</b>`).join("")}</div>`:'<p class="note">Разбивки P·M·G·C·R нет.</p>'}</div></div>
+   <h3>Сигнал по времени</h3><p>${kd&&!s.signal.toLowerCase().startsWith(KN[kd])?`<span class="sig ${kd}">${KN[kd]}.</span> `:""}${esc(s.signal||"—")}</p>
+   ${s.event?`<p><b>Следующее событие:</b> ${esc(s.event)}</p>`:""}
+   ${s.agent?`<div class="card"><div class="kv"><span>Сигнал агента</span><b>${esc(s.agent.signal)}</b></div>${s.agent.zone?`<div class="kv"><span>Зона покупки</span><b>${num(s.agent.zone,2)} ${esc(s.agent.ccy)}</b></div><div class="kv"><span>Цена агента</span><b>${num(s.agent.price,2)} ${esc(s.agent.ccy)}</b></div><div class="kv"><span>До зоны</span><b class="${d<=0?"ok":""}">${d<=0?"в зоне ("+num(d)+"%)":"+"+num(d)+"%"}</b></div>`:""}<p class="note">Данные агента на ${esc(fmtD(D.signals.date))}.</p></div>`:""}
+   ${s.q?`<h3>Цена и движение</h3><div class="card"><div class="kv"><span>Цена</span><b>${num(s.q.price,2)} ${esc(s.q.currency||"")} <span class="note">(${esc(fmtD(s.q.date))})</span></b></div>
+     ${[["День","d1"],["Неделя","w1"],["Месяц","m1"],["3 месяца","m3"],["С начала года","ytd"],["От максимума","from_high"]].map(([l,k])=>`<div class="kv"><span>${l}</span><b>${fmtCell("pc",s.q[k],s)}</b></div>`).join("")}
+     <div class="kv"><span>P/E · Forward P/E</span><b>${num(s.q.pe,1)} · ${num(s.q.fpe,1)}</b></div><div class="kv"><span>PEG</span><b>${num(s.q.peg,2)}</b></div>
+     <div class="kv"><span>Ожидаемый рост EPS</span><b>${s.q.growth!=null?num(s.q.growth*100,1)+"%":"—"}</b></div><div class="kv"><span>FCF после SBC</span><b>${s.q.fcf!=null?num(s.q.fcf*100,1)+"%":"—"} <span class="note">${s.q.fcf_basis==="ttm"?"за 4 квартала":s.q.fcf_basis==="year"?"за год":""}</span></b></div>
+     <div class="kv"><span>Капитализация</span><b>${s.q.mcap_bn!=null?num(s.q.mcap_bn)+" млрд":"—"}</b></div></div>`:'<p class="note">Котировок по этой бумаге пока нет: они появятся после утреннего прогона агента.</p>'}
+   <h3>Вердикт</h3><p>${esc(s.verdict||"—")}</p>
+   <div class="card"><div class="kv"><span>P/E (агент 30.11)</span><b>${esc(s.pe??"—")}</b></div><div class="kv"><span>FCF % (агент 30.11)</span><b>${esc(s.fcf??"—")}</b></div>
+   ${s.conflict?`<div class="kv"><span>Конфликт интересов</span><b>${esc(s.conflict)}</b></div>`:""}<div class="kv"><span>Подробно</span><b>${esc(s.file||"—")}</b></div></div>
+   <details><summary>Все колонки таблицы оценок</summary>${(sheetRows["1"]||[]).map((h,i)=>`<div class="kv"><span>${esc(cell(h))}</span><b>${esc(s.raw[i]??"—")}</b></div>`).join("")}</details>
+   <p class="note">Строка ${s.row} в таблице «Оценки акций 5×20». Статус меняет только Сергей.</p>`;
+  const dl=document.getElementById("dlg");if(dl.showModal)dl.showModal();else dl.setAttribute("open","");
+}
+
+function journal(){
+  const th=findTable("6.","Акция"), dec=findTable("8.","Дата")&&blocks("8.").filter(b=>b.t==="table")[1], dates=findTable("8.","Дата");
+  const plan=findTable("7.","Компания");
+  const rules=["1.","2.","3.","4.","5."].map(k=>{const n=Object.keys(D.policy).find(x=>x.startsWith(k));return n?`<details><summary>${esc(n)}</summary>${renderBlocks(D.policy[n])}</details>`:""}).join("");
+  return `<h2>Журнал тезисов</h2>${th?th.rows.slice(1).map(r=>`<div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">${esc(r[0])}</h3><p class="note">${esc(r[1])}</p>
+    <p><b>Почему держим.</b> ${esc(r[2])}</p><p><b>Что сломает тезис.</b> ${esc(r[3])}</p><p class="note">Проверять: ${esc(r[4])}</p></div>`).join(""):'<p class="empty">Нет тезисов.</p>'}
+  <h2>Журнал решений</h2>${dec?dec.rows.slice(1).map(r=>`<div class="date d2"><b>${esc(r[0])}</b><span>${esc(r[1])}</span></div>`).join(""):""}
+  <h2>План покупок</h2><p class="note">Условия по кандидатам из документа политики. Баллы и статусы актуальнее в таблице (вкладка «Акции»).</p>${plan?tableHTML(plan.rows):""}
+  ${renderBlocks(blocks("7.").filter(b=>b.t==="p"&&/^(Ждём цену|Наблюдение|Идеи)/.test(b.text)))}
+  <h2>Все даты</h2>${dates?tableHTML(dates.rows):""}
+  <h2>Правила</h2><p class="note">Разделы 1–5 документа «Инвестиционная политика и портфель».</p>${rules}`;
+}
+
+function agent(){
+  const R=D.runs||[];const ag=R.filter(r=>r.name==="Stock agent"),wd=R.filter(r=>r.name==="Agent watchdog");
+  const bad=R.filter(r=>r.ok&&r.ok!=="success");const last=a=>a[0]?`<span class="${a[0].ok==="success"?"ok":"bad"}">${a[0].ok==="success"?"успешно":esc(a[0].ok||"идёт")}</span> · ${esc(new Date(a[0].at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))}`:"—";
+  const rk=stocks.filter(s=>s.pm&&s.score&&!["нет","отсеян правилами"].includes(s.status));
+  const top=[...rk].sort((a,b)=>b.score-a.score).slice(0,10),topN=[...rk].sort((a,b)=>b.noPrice-a.noPrice||b.score-a.score).slice(0,10);
+  const inA=new Set(top.map(s=>s.row));const both=topN.filter(s=>inA.has(s.row)).length;
+  const A=D.accuracy||{};
+  return `<h2>Состояние агента</h2>
+  <div class="grid"><div class="card"><div class="kv"><span>Последний прогон агента</span><b>${last(ag)}</b></div>
+   <div class="kv"><span>Сторож (watchdog)</span><b>${last(wd)}</b></div>
+   <div class="kv"><span>Прогонов в списке</span><b>${R.length}, сбоев ${bad.length}</b></div>
+   <div class="kv"><span>Сигналов в утреннем прогоне</span><b>${D.signals.items.length}, в зоне ${D.signals.items.filter(x=>x.zone&&x.price&&x.price<=x.zone).length}</b></div></div>
+   <div class="card"><h3 style="margin-top:0">Ждут твоего мёржа</h3>${(D.openPRs||[]).map(p=>`<div class="kv"><span>${esc(p.title)}</span><b><a href="${esc(safeUrl(p.url))}">PR ${esc(p.n)}</a></b></div>`).join("")||'<p class="note">Нет.</p>'}</div></div>
+  <details><summary>Последние прогоны</summary><div class="scroll"><table><thead><tr><th>Когда</th><th>Что</th><th>Итог</th></tr></thead><tbody>${R.slice(0,15).map(r=>`<tr><td class="n">${esc(new Date(r.at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))}</td><td>${esc(r.name)}${r.event==="schedule"?" (по расписанию)":""}</td><td><a href="${esc(safeUrl(r.url))}" class="${r.ok==="success"?"ok":"bad"}">${esc(r.ok==="success"?"успешно":r.ok||"идёт")}</a></td></tr>`).join("")}</tbody></table></div></details>
+  <h2>Точность</h2>
+  <p>${esc(A.status||"")}</p>
+  <h3>Бумажный рейтинг без Цены</h3>
+  <p class="note">Без Цены = (Прибыль + Ров + Рост + Риск) × 1,25. Только на бумаге, правила не меняет. Сейчас в обоих топ-10 совпадают ${both} из 10. Акции с «нет» и «отсеян правилами» не считаются.</p>
+  <div class="two"><div class="card"><h3 style="margin-top:0">Топ-10 по 5×20</h3><ol class="rk">${top.map(s=>`<li class="${topN.some(t=>t.row===s.row)?"":"x"}">${esc(s.name)} — ${num(s.score)}</li>`).join("")}</ol></div>
+  <div class="card"><h3 style="margin-top:0">Топ-10 без Цены</h3><ol class="rk">${topN.map(s=>`<li class="${inA.has(s.row)?"":"x"}">${esc(s.name)} — ${s.noPrice} <span class="note">(5×20: ${num(s.score)})</span></li>`).join("")}</ol></div></div>
+  <p class="note">Серым — бумаги, которых нет в другом списке.</p>
+  ${A.backtest?`<h3>${esc(A.backtest.title)}</h3><table><tbody>${A.backtest.rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td></tr>`).join("")}</tbody></table><p class="note">${esc(A.backtest.note)}</p>`:""}
+  ${A.stability?`<h3>Стабильность оценок</h3><p>${esc(A.stability)}</p>`:""}
+  <h2>Источники</h2><div class="card">
+   <div class="kv"><span>Таблица оценок</span><b>${live.sheet?`живая, ред. ${esc(sheetRev)}`:`снимок, ред. ${esc(sheetRev)}`}</b></div>
+   <div class="kv"><span>Портфель, журнал, агент</span><b>${live.files?"файл проекта":"встроенный снимок"} от ${esc(fmtD(D.builtAt))}</b></div>
+   ${live.err?`<p class="warn">${esc(live.err)}</p>`:""}<button id="logout" type="button" onclick="panelLogout()">Выйти на этом устройстве</button>
+   <p class="note"><a href="${esc(safeUrl(D.links?.sheet))}">Таблица «Оценки акций 5×20»</a> · <a href="${esc(safeUrl(D.links?.policy))}">Инвестиционная политика</a> · <a href="${esc(safeUrl(D.links?.repo))}">Агент на GitHub</a></p></div>`;
+}
+
+const VIEWS={home,stocks:stocksView,journal,agent};
+function route(){const h=(location.hash||"#home").slice(1);const v=VIEWS[h]?h:"home";
+  document.querySelectorAll("nav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
+  const m=document.getElementById("view");m.innerHTML=VIEWS[v]();if(v==="stocks"){document.getElementById("sort").value=filt.sort;fillList()}}
+function setSrc(){const p=document.getElementById("src");p.classList.toggle("live",live.sheet);
+  p.querySelector("span").textContent=live.sheet?`живые данные · ред. ${sheetRev}`:`данные от ${fmtD(D.builtAt)}`}
+function rerender(){build();setSrc();route()}
+
+document.addEventListener("click",e=>{const h=e.target.closest("[data-sort]");if(h){const k=h.dataset.sort;filt.dir=filt.sort===k?-filt.dir:(["name","status","ticker","country","sector","zone"].includes(k)?1:-1);filt.sort=k;const so=document.getElementById("sort");if(so&&[...so.options].some(o=>o.value===k))so.value=k;fillList();return}
+  const md=e.target.closest("[data-mode]");if(md){filt.mode=md.dataset.mode;try{localStorage.setItem("mode",filt.mode)}catch(_){ }document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b===md));document.getElementById("lst").className="";fillList();return}
+  const r=e.target.closest("[data-row]");if(r){detail(+r.dataset.row);return}
+  const c=e.target.closest("[data-st]");if(c){filt.st=c.dataset.st;try{localStorage.setItem("st2",filt.st)}catch(_){ }document.querySelectorAll("[data-st]").forEach(b=>b.setAttribute("aria-pressed",b===c));fillList()}});
+document.addEventListener("input",e=>{if(e.target.id==="q"){filt.q=e.target.value;fillList()}});
+document.addEventListener("change",e=>{if(e.target.id==="sort"){filt.sort=e.target.value;filt.dir=e.target.value==="name"?1:-1;fillList()}});
+document.getElementById("dx").onclick=()=>document.getElementById("dlg").close();
+document.getElementById("dlg").addEventListener("click",e=>{if(e.target.id==="dlg")e.target.close()});
+window.addEventListener("hashchange",route);
+try{filt.st=localStorage.getItem("st2")||"all";filt.mode=localStorage.getItem("mode")||"table"}catch(_){}
+rerender();
+
+function rowsFrom(res){let p=res&&res.payload;if(typeof p==="string"){try{p=JSON.parse(p)}catch(_){p=null}}
+  if(!p&&res&&res.content){for(const c of res.content){if(c.type==="text"){try{const j=JSON.parse(c.text);if(j&&(j.value||j.rows)){p=j;break}}catch(_){}}}}
+  const v=p&&(p.value||p);return v&&v.rows?v:null}
+const ERR={needs_reauth:"Claude Docs нужно переподключить (claude.ai → Настройки → Коннекторы). Пока показан снимок.",server_not_connected:"Коннектор Claude Docs не подключён — показан снимок таблицы.",not_in_manifest:"Чтение таблицы не разрешено для этой страницы — показан снимок.",blocked_by_policy:"Чтение таблицы недоступно здесь — показан снимок.",approval_required:"Нужно разрешить странице читать таблицу: нажмите «Обновить».",server_unavailable:"Таблица сейчас не отвечает — показан снимок, нажмите «Обновить» позже."};
+async function loadSheet(force){
+  let mcp=null;try{mcp=await window.claude?.use("mcp")}catch(_){}
+  if(!mcp){live.err="";return}
+  try{const parts=[];for(const rg of ["A1:P150","A151:P400"]){
+      const res=await mcp.callTool("Claude Docs","read",{...SHEET,payload:{kind:"readCells",sheet:"Оценки",range:rg}},{cache:force?{refresh:true,staleTime:60000,gcTime:600000}:{staleTime:60000,gcTime:600000}});
+      const v=rowsFrom(res);if(!v)throw{code:"tool_error",message:"неожиданный ответ"};parts.push(v)}
+    const rows={};for(const v of parts)Object.assign(rows,v.rows);
+    if(Object.keys(rows).length>1){sheetRows=rows;sheetRev=parts[0].revision??sheetRev;live.sheet=true;live.err=""}
+  }catch(e){live.sheet=false;live.err=ERR[e&&e.code]||`Таблица не прочиталась (${(e&&e.code)||"ошибка"}) — показан снимок.`}
+}
+async function loadFiles(){
+  let f=null;try{f=await window.claude?.use("files")}catch(_){}
+  if(!f)return;
+  try{const r=await f.read("app/data.json");const j=JSON.parse(new TextDecoder().decode(r.bytes));
+    if(j&&j.policy){const keepRows=live.sheet?sheetRows:null,rev=sheetRev;D=j;if(keepRows){sheetRows=keepRows;sheetRev=rev}else{sheetRows=j.sheetSnapshot.rows;sheetRev=j.sheetSnapshot.revision}live.files=true}
+  }catch(e){live.files=false}
+}
+async function loadAll(force){const b=document.getElementById("refresh");b.disabled=true;b.style.opacity=.5;
+  await loadFiles();await loadSheet(force);rerender();b.disabled=false;b.style.opacity=1}
+document.getElementById("refresh").onclick=()=>loadAll(true);
+setTimeout(()=>loadAll(false),50);
+(async()=>{try{const d=await window.claude?.use("desktop");if(d&&d.install&&!d.fs){const st=await d.install.state();const b=document.getElementById("install");
+  if(st==="available"){b.hidden=false;b.onclick=()=>d.install.request().catch(()=>{})}}}catch(_){}})();
+}
+</script>
+<div id="lock" hidden><form id="lf" autocomplete="on">
+<h1>Акции: панель</h1><p>Введите пароль. На этом устройстве он запомнится.</p>
+<input type="text" name="username" value="stock-panel" autocomplete="username" hidden>
+<input id="pw" type="password" autocomplete="current-password" placeholder="Пароль" required>
+<button type="submit">Открыть</button><p id="lm" role="status"></p></form></div>
+<script>
+(()=>{const enc=new TextEncoder(),dec=new TextDecoder(),u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let box=null,started=false;
+async function getBox(){const r=await fetch("data.enc.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("net");return r.json()}
+async function derive(pw,b){const base=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:u(b.salt),iterations:b.iter},base,{name:"AES-GCM",length:256},true,["decrypt"])}
+async function open(key,b){const p=await crypto.subtle.decrypt({name:"AES-GCM",iv:u(b.iv)},key,u(b.ct));return dec.decode(p)}
+function run(txt){document.getElementById("lock").hidden=true;
+  if(started){location.reload();return}started=true;
+  document.getElementById("snap").textContent=txt;
+  const s=document.createElement("script");s.textContent=document.getElementById("app").textContent;document.body.appendChild(s);
+  document.getElementById("refresh").onclick=()=>location.reload();}
+function ask(msg){const l=document.getElementById("lock");l.hidden=false;document.getElementById("lm").textContent=msg||"";document.getElementById("lm").className=msg?"bad":"";document.getElementById("pw").focus()}
+document.getElementById("lf").onsubmit=async e=>{e.preventDefault();const m=document.getElementById("lm");m.className="";m.textContent="Проверяю…";
+  try{box=box||await getBox();const key=await derive(document.getElementById("pw").value,box);const txt=await open(key,box);
+    const raw=new Uint8Array(await crypto.subtle.exportKey("raw",key));try{localStorage.setItem("pk:"+box.salt,btoa(String.fromCharCode(...raw)))}catch(_){}
+    run(txt)}catch(err){ask(err&&err.message==="net"?"Нет связи с сайтом, попробуйте позже.":"Пароль не подошёл.")}};
+window.panelLogout=()=>{try{for(const k of Object.keys(localStorage))if(k.startsWith("pk:"))localStorage.removeItem(k)}catch(_){}location.reload()};
+(async()=>{try{box=await getBox()}catch(_){ask("Нет связи с сайтом, попробуйте позже.");return}
+  let s=null;try{s=localStorage.getItem("pk:"+box.salt)}catch(_){}
+  if(s){try{const key=await crypto.subtle.importKey("raw",u(s),"AES-GCM",false,["decrypt"]);run(await open(key,box));return}catch(_){}}
+  ask("")})();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
